@@ -214,6 +214,10 @@ _hc_agent_executable() {
 	return 1
 }
 
+_hc_herdr_id() {
+	print -r -- "$1$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+}
+
 _hc_agent() {
 	emulate -L zsh
 	local agent=$1 executable
@@ -338,10 +342,24 @@ _hc_agent() {
 		[[ -v $variable ]] && launch_env+=("$variable=${(P)variable}")
 	done
 
+	# Place it in a herdr-app space so the app (and Android) show it there:
+	# reuse the space of a terminal already working in this folder, else a new
+	# id (Herdr turns unknown ids into a new space). Always a fresh tab.
+	local space tab
+	space=$(
+		hc ls --json | jq -r '.terminals[].address | select(contains("/") | not)' |
+			while read -r t; do hc get "$t" --json; done |
+			jq -rs --arg pwd "$PWD" 'map(select(.labels["herdr.space"] and ((.foreground.cwd // .cwd) == $pwd)))[0].labels["herdr.space"] // empty'
+	)
+	[[ -n $space ]] || space=$(_hc_herdr_id sp)
+	tab=$(_hc_herdr_id tb)
+
 	local address
 	address=$(
 		setopt pipefail
-		hc run --bg --json --cwd "$PWD" -- /usr/bin/env "${launch_env[@]}" \
+		hc run --bg --json --keep --cwd "$PWD" \
+			--label "herdr.space=$space" --label "herdr.tab=$tab" \
+			-- /usr/bin/env "${launch_env[@]}" \
 			"$executable" "${foreground[@]}" "$@" |
 			jq -er '.address | strings | select(length > 0)'
 	) || return
