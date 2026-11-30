@@ -2,16 +2,15 @@
 set -e
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
-# Share preferences and instructions; keep [projects] trust settings local.
-# Config sync records its last shared version so trust-only edits cannot
-# overwrite newer shared settings. Other simultaneous edits use newest-file-wins.
+# Share preferences and instructions; keep model keys and [projects] trust
+# local (see ../lib/settings_sync.py).
 # Credentials, history, sessions, hooks, skills, and unrelated rules stay local.
 mkdir -p "${HOME}/.codex/rules"
 sync2() {
     [ ! -f "$1" ] || rsync -rtuv "$1" "$2"
     [ ! -f "$2" ] || rsync -rtuv "$2" "$1"
 }
-/usr/bin/python3 config-sync.py
+/usr/bin/python3 ../lib/settings_sync.py codex
 sync2 AGENTS.md "${HOME}/.codex/AGENTS.md"
 
 # Render the explicitly approved Herdr rule with this machine's home directory.

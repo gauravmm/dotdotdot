@@ -33,5 +33,6 @@ if [ -f "$claude_rules" ]; then
 	rsync -ct "$updated_rules" "$claude_rules"
 fi
 sync2 CLAUDE.md         "$claude_rules"
-sync2 settings.json     "${HOME}/.claude/settings.json"      # incl. statusLine, hooks, plugins
+# settings.json: all but the model keys (see ../lib/settings_sync.py).
+/usr/bin/python3 ../lib/settings_sync.py claude
 sync2 ccstatusline.json "${HOME}/.config/ccstatusline/settings.json"

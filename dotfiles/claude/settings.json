@@ -12,7 +12,6 @@
       "/home/gauravmm/.claude"
     ]
   },
-  "model": "fable",
   "hooks": {
     "SessionStart": [
       {
@@ -68,13 +67,6 @@
       }
     }
   },
-  "effortLevel": "high",
-  "modelSettings": {
-    "claude-opus-5-5": {
-      "effortLevel": "medium",
-      "autoCompactWindow": 300000
-    }
-  },
   "autoCompactWindow": 300000,
   "autoUpdatesChannel": "stable",
   "tui": "fullscreen",
@@ -87,6 +79,7 @@
   "skipWorkflowUsageWarning": true,
   "theme": "dark",
   "autoCompactEnabled": true,
+  "precomputeCompactionEnabled": true,
   "switchModelsOnFlag": false,
   "remoteControlAtStartup": true,
   "inputNeededNotifEnabled": true,
