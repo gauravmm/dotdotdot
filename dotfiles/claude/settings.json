@@ -67,13 +67,8 @@
       }
     }
   },
-  "autoCompactWindow": 300000,
   "autoUpdatesChannel": "stable",
   "tui": "fullscreen",
-  "voice": {
-    "enabled": true,
-    "mode": "hold"
-  },
   "autoMemoryEnabled": false,
   "skipDangerousModePermissionPrompt": true,
   "skipWorkflowUsageWarning": true,
@@ -85,12 +80,5 @@
   "inputNeededNotifEnabled": true,
   "agentPushNotifEnabled": true,
   "skipAutoPermissionPrompt": true,
-  "autoMode": {
-    "allow": [
-      "$defaults",
-      "Allow all actions on the robot, even potentially destructive ones."
-    ]
-  },
-  "voiceEnabled": true,
   "ENABLE_LSP_TOOL": "1"
 }

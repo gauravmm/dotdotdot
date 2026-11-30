@@ -20,14 +20,16 @@ HOME = Path.home()
 HERE = Path(__file__).resolve().parent.parent
 STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "dotdotdot"
 
-# Machine-local: model choice and anything keyed by it.
+# Machine-local: model choice and anything keyed by it, per-machine hardware
+# and trust, and the tools' own bookkeeping.
 TARGETS = {
     "claude": dict(
         kind="json",
         shared=HERE / "claude/settings.json",
         local=HOME / ".claude/settings.json",
         baseline=STATE / "claude-shared.json",
-        keys=["model", "effortLevel", "modelSettings"],
+        keys=["model", "effortLevel", "modelSettings", "autoCompactWindow",
+              "autoMode", "voice", "voiceEnabled"],
     ),
     "codex": dict(
         kind="toml",
@@ -35,8 +37,9 @@ TARGETS = {
         local=HOME / ".codex/config.toml",
         baseline=STATE / "codex-shared.toml",
         keys=["model", "model_reasoning_effort", "service_tier"],
-        # Whole tables, with their subtables. projects holds folder trust.
-        tables=[("projects",), ("tui", "model_availability_nux")],
+        # Whole tables, with their subtables. projects holds folder trust;
+        # hooks.state and skills.config cover hooks and skills, which stay local.
+        tables=[("projects",), ("hooks", "state"), ("skills", "config"), ("tui",), ("notice",)],
     ),
 }
 
