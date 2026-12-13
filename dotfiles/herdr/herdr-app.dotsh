@@ -27,7 +27,9 @@ sync2() {
 mkdir -p "$app_dir/layouts"
 sync2 app/layouts/main-with-mods.json "$app_dir/layouts/main-with-mods.json"
 
-for mod in better-sidebar better-changes session-bar; do
+sync2 app/keys.json "$app_dir/keys.json"
+
+for mod in revive agent-flow agent-usage back-and-forward mark-agents-unread; do
     mkdir -p "app/mods/$mod" "$app_dir/mods/$mod"
     sync2 "app/mods/$mod/" "$app_dir/mods/$mod/" \
         --exclude='.*' --exclude='*.error' --exclude='gpui-kit.d.ts' --exclude='herdr.d.ts'
