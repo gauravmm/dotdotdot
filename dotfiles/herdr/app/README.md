@@ -17,12 +17,18 @@ Desktop once, run the hook, then choose `main-with-mods` in the layout picker.
   for Claude Code, Codex, omp, agy and zsh. This adds hooks to
   `~/.claude/settings.json`, `~/.codex/hooks.json` and
   `~/.gemini/config/hooks.json`, a symlink at
-  `~/.omp/agent/extensions/herdr-revive.ts`, and a block to `~/.zshrc`:
+  `~/.omp/agent/extensions/herdr-revive.ts`:
 
-      node /mnt/c/Users/User/.config/herdr-app/mods/revive/revive.mjs install --zsh
+      node /mnt/c/Users/User/.config/herdr-app/mods/revive/revive.mjs install --no-shell
 
-  (Any `install` call installs, even `install --help`.) Check with
-  `revive.mjs doctor`; remove with `revive.mjs uninstall`.
+  The `# >>> herdr-revive >>>` block in the synced `zsh/.zshrc` is Revive's
+  own block, edited by hand to find `revive.mjs` under
+  `~/.config/herdr-app` or `/mnt/c/Users/*/.config/herdr-app`. It runs only in
+  herdr terminals and does nothing without an engine, so it is safe on every
+  machine. Don't use `--zsh` or the dialog's Install button: either rewrites
+  the block with this machine's literal path. (Any `install` call installs,
+  even `install --help`.) Check with `revive.mjs doctor`. `revive.mjs
+  uninstall` also removes the block from `.zshrc`.
 
   Resumes go through the `_hc_agent` launcher with no extra handling. Revive's
   block in `.zshrc` comes after the aliases and runs the resume at the first

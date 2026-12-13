@@ -155,6 +155,11 @@ if which batcat &>/dev/null; then
 	alias bat="batcat"
 fi
 
+# CloudFlare
+if [ -f '/${HOME}/.config/cloudflare/completions/cf.zsh' ]; then
+	source '/${HOME}/.config/cloudflare/completions/cf.zsh';
+fi
+
 #
 # Shortcuts
 #
@@ -376,3 +381,39 @@ unset _hc_agent_name
 # <<< Herdr Core agent launchers <<<
 
 export BROWSER=/bin/true
+
+# >>> herdr-revive >>>
+# Portable (synced via dotfiles): Revive's own block with the engine path looked
+# up, not hard-coded. Install agent hooks with `revive.mjs install --no-shell`;
+# its Install button or `--zsh` would put back a machine-specific path.
+__revive_engine=
+[ -n "$HC_TERMINAL_ID" ] && for __revive_f in ${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app/mods/revive/revive.mjs /mnt/c/Users/*/.config/herdr-app/mods/revive/revive.mjs(N); do
+  [ -f "$__revive_f" ] && { __revive_engine=$__revive_f; break; }
+done
+unset __revive_f
+# Resume the coding agent a herdr terminal lost to a restart or reboot.
+# REVIVE_DEBUG=1 says why it did or didn't.
+if [ -n "$HC_TERMINAL_ID" ] && [ -n "$__revive_engine" ] && command -v node >/dev/null 2>&1; then
+  __revive_j="$("${REVIVE_HC:-hc}" get "$HC_TERMINAL_ID" --json 2>/dev/null)"
+  case "$__revive_j" in *'"revive.session"'*) __revive_has=1 ;; *) __revive_has= ;; esac
+  if [ -z "$__revive_has" ]; then
+    if [ -n "$REVIVE_DEBUG" ]; then echo "revive: nothing remembered on $HC_TERMINAL_ID" >&2; fi
+  elif [ "$REVIVE_SHELL" = "$PPID" ]; then
+    if [ -n "$REVIVE_DEBUG" ]; then echo "revive: a shell started inside the terminal's own shell" >&2; fi
+  else
+    if [ -n "$REVIVE_DEBUG" ]; then __revive="$(node "$__revive_engine" check --shell $$)"
+    else __revive="$(node "$__revive_engine" check --shell $$ 2>/dev/null)"; fi
+    if [ -z "$__revive" ]; then unset __revive
+    elif [ -n "$ZSH_VERSION" ]; then
+      __revive_run() { add-zsh-hook -d precmd __revive_run; eval "$__revive"; unset __revive; unfunction __revive_run; }
+      autoload -Uz add-zsh-hook && add-zsh-hook precmd __revive_run
+    elif [ -n "$BASH_VERSION" ]; then
+      __revive_run() { PROMPT_COMMAND="${PROMPT_COMMAND#__revive_run;}"; eval "$__revive"; unset __revive; unset -f __revive_run; }
+      PROMPT_COMMAND="__revive_run;${PROMPT_COMMAND}"
+    else eval "$__revive"; unset __revive; fi
+  fi
+  unset __revive_j __revive_has
+  REVIVE_SHELL=$$; export REVIVE_SHELL
+fi
+unset __revive_engine
+# <<< herdr-revive <<<
