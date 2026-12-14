@@ -29,7 +29,7 @@
   "workflowKeywordTriggerEnabled": false,
   "statusLine": {
     "type": "command",
-    "command": "zsh -c 'source ~/.zshenv; npx -y ccstatusline@latest'",
+    "command": "zsh -c 'source ~/.zshenv; h=(~/.config/herdr-app/mods/agent-usage/claude-statusline.mjs(N) /mnt/c/Users/*/.config/herdr-app/mods/agent-usage/claude-statusline.mjs(N)); if (( $#h )); then exec node $h[1] -- npx -y ccstatusline@latest; else exec npx -y ccstatusline@latest; fi'",
     "padding": 0
   },
   "enabledPlugins": {
