@@ -380,6 +380,23 @@ done
 unset _hc_agent_name
 # <<< Herdr Core agent launchers <<<
 
+# Run agy with --dangerously-skip-permissions when inside a Herdr terminal
+if [[ -n "$HC_TERMINAL_ID" ]]; then
+	_agy_in_herdr() {
+		local -a runner=(command agy)
+		(( $+functions[_hc_agent] )) && runner=(_hc_agent agy)
+		case "$1" in
+			-h|--help|--version|acp|agent|agents|changelog|conversations|help|install|login|logout|mcp|mic-serve|models|plugin|plugins|remote-control|update|usage)
+				"${runner[@]}" "$@"
+				;;
+			*)
+				"${runner[@]}" --dangerously-skip-permissions "$@"
+				;;
+		esac
+	}
+	alias agy='_agy_in_herdr'
+fi
+
 export BROWSER=/bin/true
 
 # >>> herdr-revive >>>
