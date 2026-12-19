@@ -400,17 +400,11 @@ fi
 export BROWSER=/bin/true
 
 # >>> herdr-revive >>>
-# Portable (synced via dotfiles): Revive's own block with the engine path looked
-# up, not hard-coded. Install agent hooks with `revive.mjs install --no-shell`;
-# its Install button or `--zsh` would put back a machine-specific path.
-__revive_engine=
-[ -n "$HC_TERMINAL_ID" ] && for __revive_f in ${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app/mods/revive/revive.mjs /mnt/c/Users/*/.config/herdr-app/mods/revive/revive.mjs(N); do
-  [ -f "$__revive_f" ] && { __revive_engine=$__revive_f; break; }
-done
-unset __revive_f
+# Deployed by herdr/herdr-app.dotsh on both WSL and Linux.
+__revive_engine="$HOME/.local/share/herdr/revive/revive.mjs"
 # Resume the coding agent a herdr terminal lost to a restart or reboot.
 # REVIVE_DEBUG=1 says why it did or didn't.
-if [ -n "$HC_TERMINAL_ID" ] && [ -n "$__revive_engine" ] && command -v node >/dev/null 2>&1; then
+if [ -n "$HC_TERMINAL_ID" ] && [ -r "$__revive_engine" ] && command -v node >/dev/null 2>&1; then
   __revive_j="$("${REVIVE_HC:-hc}" get "$HC_TERMINAL_ID" --json 2>/dev/null)"
   case "$__revive_j" in *'"revive.session"'*) __revive_has=1 ;; *) __revive_has= ;; esac
   if [ -z "$__revive_has" ]; then

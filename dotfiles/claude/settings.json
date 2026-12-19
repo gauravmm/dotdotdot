@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node /mnt/c/Users/User/.config/herdr-app/mods/revive/revive.mjs hook",
+            "command": "if [ -n \"$HC_TERMINAL_ID\" ] && [ -r \"$HOME/.local/share/herdr/revive/revive.mjs\" ]; then node \"$HOME/.local/share/herdr/revive/revive.mjs\" hook; fi",
             "timeout": 10
           }
         ]
@@ -39,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node /mnt/c/Users/User/.config/herdr-app/mods/revive/revive.mjs hook",
+            "command": "if [ -n \"$HC_TERMINAL_ID\" ] && [ -r \"$HOME/.local/share/herdr/revive/revive.mjs\" ]; then node \"$HOME/.local/share/herdr/revive/revive.mjs\" hook; fi",
             "timeout": 10
           }
         ]

@@ -13,22 +13,17 @@ Desktop once, run the hook, then choose `main-with-mods` in the layout picker.
   opens the dashboard.
 - `back-and-forward` beside the sidebar footer; `alt-shift-left/right`.
 - `agent-flow` as a dialog only; `ctrl-shift-g`.
-- `revive` as a dialog only; `ctrl-shift-r`. Its engine is installed from WSL
-  for Claude Code, Codex, omp, agy and zsh. This adds hooks to
-  `~/.claude/settings.json`, `~/.codex/hooks.json` and
-  `~/.gemini/config/hooks.json`, a symlink at
-  `~/.omp/agent/extensions/herdr-revive.ts`:
+- `revive` as a dialog only; `ctrl-shift-r`. The Windows app syncs
+  the mod with this checkout. On every host, `herdr-app.dotsh` then copies
+  the engine, package metadata, libraries and extensions one way into
+  `~/.local/share/herdr/revive/`. Commit Windows updates here to distribute
+  them. Changes in the deployed copy never flow back into the checkout.
 
-      node /mnt/c/Users/User/.config/herdr-app/mods/revive/revive.mjs install --no-shell
-
-  The `# >>> herdr-revive >>>` block in the synced `zsh/.zshrc` is Revive's
-  own block, edited by hand to find `revive.mjs` under
-  `~/.config/herdr-app` or `/mnt/c/Users/*/.config/herdr-app`. It runs only in
-  herdr terminals and does nothing without an engine, so it is safe on every
-  machine. Don't use `--zsh` or the dialog's Install button: either rewrites
-  the block with this machine's literal path. (Any `install` call installs,
-  even `install --help`.) Check with `revive.mjs doctor`. `revive.mjs
-  uninstall` also removes the block from `.zshrc`.
+  Claude and zsh use the deployed engine. To install additional local hooks,
+  run `node ~/.local/share/herdr/revive/revive.mjs install --no-shell`.
+  Keep the portable Claude commands when installing. Avoid the desktop
+  Install button and `--zsh`, which write host-specific paths.
+  Check with `node ~/.local/share/herdr/revive/revive.mjs doctor`.
 
   Resumes go through the `_hc_agent` launcher with no extra handling. Revive's
   block in `.zshrc` comes after the aliases and runs the resume at the first
