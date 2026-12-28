@@ -138,7 +138,7 @@ fi
 addpath "$HOME/.dotdotdot"
 addpath "/snap/bin"
 addpath "$HOME/.opencode/bin"
-addpath "/home/gauravmm/.nvm/versions/node/v24.18.0/bin"
+addpath $HOME/.nvm/versions/node/v*/bin(N/nOn[1])
 
 # bun
 export BUN_INSTALL="$HOME/.bun"
