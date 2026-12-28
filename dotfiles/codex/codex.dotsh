@@ -1,5 +1,6 @@
 #!/bin/bash
 set -e
+trap 'echo "${BASH_SOURCE[0]##*/}: line $LINENO failed (exit $?): $BASH_COMMAND" >&2' ERR
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
 # Share preferences and instructions; keep model keys and [projects] trust
@@ -10,13 +11,15 @@ sync2() {
     [ ! -f "$1" ] || rsync -rtuv "$1" "$2"
     [ ! -f "$2" ] || rsync -rtuv "$2" "$1"
 }
-/usr/bin/python3 ../lib/settings_sync.py codex
+# uv supplies Python 3.11+; macOS ships 3.9.
+../uv.dotsh
+"${HOME}/.local/bin/uv" run -q --script ../lib/settings_sync.py codex
 sync2 AGENTS.md "${HOME}/.codex/AGENTS.md"
 
 # Render the explicitly approved Herdr rule with this machine's home directory.
 # The portable template is the source of truth; generated absolute paths are
 # never copied back into the repository.
-/usr/bin/python3 - <<'PYTHON'
+"${HOME}/.local/bin/uv" run -q --no-project --python ">=3.11" - <<'PYTHON'
 import json
 from pathlib import Path
 home = Path.home()

@@ -1,5 +1,6 @@
 #!/bin/bash
 set -e
+trap 'echo "${BASH_SOURCE[0]##*/}: line $LINENO failed (exit $?): $BASH_COMMAND" >&2' ERR
 
 # Keep the Herdr-only Codex launcher separate from the real Codex executable.
 SHIM_DIR="${HOME}/.local/herdr-shims"

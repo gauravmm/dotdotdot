@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+trap 'echo "${BASH_SOURCE[0]##*/}: line $LINENO failed (exit $?): $BASH_COMMAND" >&2' ERR
 cd -- "$(dirname -- "$0")"
 
 # Windows imports updates when available. Every host deploys from the checkout.

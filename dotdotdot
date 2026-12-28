@@ -146,6 +146,8 @@ _command() {
             _print_status_row "$scname" $STATUS_SKIPPED $duration
         fi
         _print_status_row_next
+        # 127 is also bash's "command not found", so show the reason.
+        [[ 127 -ne $scexit ]] || sed -e "s/^/$INDENT/" "$scerrf"
         _log "DEBUG" "output:" "$INDENT_PREFIX"
         _log_copy "$scoutf"
         _log "DEBUG" "error:" "$INDENT_PREFIX"

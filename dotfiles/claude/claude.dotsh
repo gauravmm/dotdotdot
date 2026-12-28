@@ -1,5 +1,6 @@
 #!/bin/bash
 set -e
+trap 'echo "${BASH_SOURCE[0]##*/}: line $LINENO failed (exit $?): $BASH_COMMAND" >&2' ERR
 
 # Global Claude Code config. Newest copy wins, in both directions — same
 # convention as zsh.dotsh.
@@ -34,5 +35,7 @@ if [ -f "$claude_rules" ]; then
 fi
 sync2 CLAUDE.md         "$claude_rules"
 # settings.json: all but the model keys (see ../lib/settings_sync.py).
-/usr/bin/python3 ../lib/settings_sync.py claude
+# uv supplies Python 3.11+; macOS ships 3.9.
+../uv.dotsh
+"${HOME}/.local/bin/uv" run -q --script ../lib/settings_sync.py claude
 sync2 ccstatusline.json "${HOME}/.config/ccstatusline/settings.json"

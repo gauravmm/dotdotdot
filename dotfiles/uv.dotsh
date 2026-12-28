@@ -1,9 +1,13 @@
 #!/bin/bash
+set -eo pipefail
 
 if [[ ! -f "$HOME/.local/bin/uv" ]]; then
 	if [[ ! -d "$HOME/.local/bin/" ]]; then
 		mkdir -p "$HOME/.local/bin/"
 	fi
 
-	UV_INSTALL_DIR="$HOME/.local/bin/" curl -LsSf https://astral.sh/uv/install.sh | sh
+	if ! curl -LsSf https://astral.sh/uv/install.sh | UV_INSTALL_DIR="$HOME/.local/bin/" sh || [[ ! -x "$HOME/.local/bin/uv" ]]; then
+		echo "uv.dotsh: could not install uv to ~/.local/bin; see https://docs.astral.sh/uv/" >&2
+		exit 1
+	fi
 fi

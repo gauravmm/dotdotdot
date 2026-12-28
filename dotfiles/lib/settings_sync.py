@@ -1,20 +1,32 @@
-#!/usr/bin/python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# ///
 """Sync a settings file with its repository copy, keeping some keys per machine.
 
-usage: settings_sync.py claude|codex
+usage: uv run --script settings_sync.py claude|codex
 
 The repository copy never holds the machine-local keys; each machine keeps its
 own values. Shared settings use a three-way merge against the last synced
 version (the baseline), so a change to only a local key never republishes
-stale shared settings. When both sides changed, the newer file wins.
+stale shared settings. When both sides changed, the newer file wins. On a
+machine's first sync there is no baseline, so the repository wins and the old
+local file is backed up beside the baseline.
 """
 
+from fnmatch import fnmatchcase
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 import tempfile
-import tomllib
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    sys.exit(f"settings_sync.py needs Python 3.11+ for tomllib, but {sys.executable} is "
+             f"{sys.version.split()[0]}. Run it with: uv run --script {__file__}")
 
 HOME = Path.home()
 HERE = Path(__file__).resolve().parent.parent
@@ -36,10 +48,14 @@ TARGETS = {
         shared=HERE / "codex/config.toml",
         local=HOME / ".codex/config.toml",
         baseline=STATE / "codex-shared.toml",
-        keys=["model", "model_reasoning_effort", "service_tier"],
+        keys=["model", "model_reasoning_effort", "service_tier", "notify"],
         # Whole tables, with their subtables. projects holds folder trust;
         # hooks.state and skills.config cover hooks and skills, which stay local.
-        tables=[("projects",), ("hooks", "state"), ("skills", "config"), ("tui",), ("notice",)],
+        # MCP servers, marketplaces and the desktop app's bundled plugins hold
+        # absolute paths or exist only where that app is installed. Names may be globs.
+        tables=[("projects",), ("hooks", "state"), ("skills", "config"), ("tui",), ("notice",),
+                ("mcp_servers",), ("marketplaces",), ("desktop",),
+                ("plugins", "*@openai-bundled"), ("plugins", "*@openai-primary-runtime")],
     ),
 }
 
@@ -114,7 +130,8 @@ class Toml:
                 else:
                     table = path
             if table is not None:
-                local = any(table[: len(t)] == t for t in self.tables)
+                local = any(len(table) >= len(t) and all(map(fnmatchcase, table, t))
+                            for t in self.tables)
                 (tables if local else shared).append(line)
             elif stripped.split("=", 1)[0].strip() in self.keys:
                 top.append(line)
@@ -158,13 +175,27 @@ def write(path, text):
 
 def sync(kind, shared, local, baseline, **spec):
     fmt = (Json if kind == "json" else Toml)(**spec)
-    read = lambda p: fmt.split(p.read_text())[0] if p.exists() else None
-    mine, mine_local = fmt.split(local.read_text()) if local.exists() else (None, fmt.split("")[1])
-    theirs, base = read(shared), read(baseline)  # local keys in either are dropped
+
+    def read(path):
+        if not path.exists():
+            return None, fmt.split("")[1]
+        try:
+            return fmt.split(path.read_text())
+        except ValueError as error:  # includes JSON and TOML decode errors
+            sys.exit(f"settings_sync.py: cannot sync {path}: {error}")
+
+    mine, mine_local = read(local)
+    theirs, base = read(shared)[0], read(baseline)[0]  # local keys in either are dropped
     if mine is None or (theirs is not None and (fmt.same(mine, theirs) or fmt.same(mine, base))):
         chosen = theirs
     elif theirs is None or fmt.same(theirs, base):
         chosen = mine
+    elif base is None:
+        chosen = theirs
+        backup = baseline.with_name(f"{baseline.stem}-before-first-sync{baseline.suffix}")
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(local, backup)
+        print(f"First sync of {local}: using the repository's shared settings; old file saved to {backup}")
     else:
         chosen = mine if local.stat().st_mtime > shared.stat().st_mtime else theirs
     if chosen is None:
@@ -178,4 +209,7 @@ def sync(kind, shared, local, baseline, **spec):
 if __name__ == "__main__":
     if len(sys.argv) != 2 or sys.argv[1] not in TARGETS:
         sys.exit(__doc__)
-    sync(**TARGETS[sys.argv[1]])
+    try:
+        sync(**TARGETS[sys.argv[1]])
+    except OSError as error:
+        sys.exit(f"settings_sync.py {sys.argv[1]}: {error}")
