@@ -1,8 +1,9 @@
 # Herdr Desktop layout
 
-From WSL, run `~/.dotdotdot/dotfiles/herdr/herdr-app.dotsh` to sync with the
-Windows Herdr Desktop installation. The hook runs as part of dotdotdot and
-copies newer files in either direction. On a fresh installation, open Herdr
+Run `~/.dotdotdot/dotfiles/herdr/herdr-app.dotsh` to sync with this machine's
+Herdr Desktop: the Windows installation from WSL, `~/.config/herdr-app` on macOS
+and Linux, or `$HERDR_APP_HOME` when set. The hook runs as part of dotdotdot and
+copies newer mod and layout files in either direction. On a fresh installation, open Herdr
 Desktop once, run the hook, then choose `main-with-mods` in the layout picker.
 
 `main-with-mods` is a clone of Herdr's shipped `main` layout (0.1.21) with:
@@ -13,10 +14,10 @@ Desktop once, run the hook, then choose `main-with-mods` in the layout picker.
   opens the dashboard.
 - `back-and-forward` beside the sidebar footer; `alt-shift-left/right`.
 - `agent-flow` as a dialog only; `ctrl-shift-g`.
-- `revive` as a dialog only; `ctrl-shift-r`. The Windows app syncs
+- `revive` as a dialog only; `ctrl-shift-r`. The desktop app syncs
   the mod with this checkout. On every host, `herdr-app.dotsh` then copies
   the engine, package metadata, libraries and extensions one way into
-  `~/.local/share/herdr/revive/`. Commit Windows updates here to distribute
+  `~/.local/share/herdr/revive/`. Commit app updates here to distribute
   them. Changes in the deployed copy never flow back into the checkout.
 
   Claude and zsh use the deployed engine. To install additional local hooks,
@@ -32,7 +33,15 @@ Desktop once, run the hook, then choose `main-with-mods` in the layout picker.
   only `--no-daemon` for Codex. Revive carries only flags it knows, so it never
   passes `--no-daemon` twice.
 
-`keys.json` is synced too.
+## Keys
+
+`keys.json` is built from `keys.shared.json` (the mod shortcuts above) plus
+`keys.macos.json` or `keys.windows.json` (also used on Linux). Change keys in
+these files, not in the app. If the app's copy was edited, the sync stops and
+lists the differences until you move them here or undo them. Herdr treats the
+built file as customized, so new default shortcuts must be added here by hand.
+
+`settings.json` and window state stay local to each machine.
 
 ## Local patches
 

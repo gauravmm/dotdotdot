@@ -58,21 +58,7 @@
     "ctrl-shift-z": "pane.zoom",
     "ctrl-shift-l": "layout.switch",
     "f2": "tab.rename",
-    "shift-f2": "space.rename",
-    "ctrl-shift-r": "mod.open:revive",
-    "ctrl-shift-g": "mod.open:agent-flow",
-    "alt-shift-u": "mod.open:agent-usage",
-    "alt-shift-left": "back-and-forward.back",
-    "alt-shift-right": "back-and-forward.forward",
-    "alt-shift-1": "agent.select:1",
-    "alt-shift-2": "agent.select:2",
-    "alt-shift-3": "agent.select:3",
-    "alt-shift-4": "agent.select:4",
-    "alt-shift-5": "agent.select:5",
-    "alt-shift-6": "agent.select:6",
-    "alt-shift-7": "agent.select:7",
-    "alt-shift-8": "agent.select:8",
-    "alt-shift-9": "agent.select:9"
+    "shift-f2": "space.rename"
   },
   "terminal": {
     "ctrl-backspace": "send:\u0017",

@@ -3,9 +3,9 @@ set -euo pipefail
 trap 'echo "${BASH_SOURCE[0]##*/}: line $LINENO failed (exit $?): $BASH_COMMAND" >&2' ERR
 cd -- "$(dirname -- "$0")"
 
-# Windows imports updates when available. Every host deploys from the checkout.
+# Hosts with Herdr Desktop sync with it. Every host deploys Revive from the checkout.
 status=0
-./sync-windows-app.sh || status=$?
+./sync-app.sh || status=$?
 
 dest="$HOME/.local/share/herdr/revive"
 mkdir -p "$dest"
