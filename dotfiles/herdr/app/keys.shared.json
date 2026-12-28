@@ -3,6 +3,8 @@
     "ctrl-shift-r": "mod.open:revive",
     "ctrl-shift-g": "mod.open:agent-flow",
     "alt-shift-u": "mod.open:agent-usage",
+    "alt-shift-g": "mod.open:go-to",
+    "alt-shift-p": "mark-agents-unread.next-attention",
     "alt-shift-left": "back-and-forward.back",
     "alt-shift-right": "back-and-forward.forward",
     "alt-shift-1": "agent.select:1",
@@ -14,5 +16,9 @@
     "alt-shift-7": "agent.select:7",
     "alt-shift-8": "agent.select:8",
     "alt-shift-9": "agent.select:9"
+  },
+  "mod:go-to > Input": {
+    "up": "go-to.up",
+    "down": "go-to.down"
   }
 }

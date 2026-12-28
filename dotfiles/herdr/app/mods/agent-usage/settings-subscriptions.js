@@ -1,7 +1,9 @@
 import { h_flex, v_flex } from "gpui-base";
-import { appHome, home, shared, setShared, window as app } from "herdr";
-import { QUOTA_AGENTS, ONLINE_QUOTAS, agentOn } from "./usage-agents.js";
-import { settingsSources, ONLINE_CHECKS, copilotTarget, hostName, HIDDEN_QUOTAS, QUOTA_LINKS, quotaPrefs, quotaId, subscriptionName, linkTargets, cliId, isCli, pollReadings } from "./subscriptions.js";
+import { appHome, home, run, shared, setShared, window as app } from "herdr";
+import { QUOTA_AGENTS, ONLINE_QUOTAS, OMP_QUOTAS, OMP_QUOTA_NETWORK, agentOn } from "./usage-agents.js";
+import { settingsSources, ONLINE_CHECKS, copilotTarget, hostName, HIDDEN_QUOTAS, QUOTA_LINKS, quotaPrefs, quotaId, subscriptionName, linkTargets, sourceGroups, cliId, isCli, isCodexCli, pollReadings, pollNative, logInToMistral } from "./subscriptions.js";
+import { simpleMode } from "./usage-mode.js";
+import * as C from "./controls.js";
 import { button, caption, pathRow, row, section, toggle } from "./settings-ui.js";
 
 function change(key, id, value) {
@@ -45,8 +47,10 @@ function scheduleCheckDeadline(view, cx, now) {
   });
 }
 
-function checkStatus(online, enabled, masked, now) {
-  if (shared(online.key) !== true) return "Online checks off.";
+// "" while online checks are off: the switch beside it says so. `failed` gets the lines about a
+// check that failed.
+function checkStatus(online, enabled, masked, now, failed = []) {
+  if (shared(online.key) !== true) return "";
   if (!enabled) return "Online checks are paused.";
   const checks = (shared(ONLINE_CHECKS) ?? []).filter(c => c.id === online.id);
   if (!checks.length) return "Online checks on. Open Agent Usage and press R for the first check.";
@@ -55,11 +59,15 @@ function checkStatus(online, enabled, masked, now) {
     const host = hostName(c.host, masked);
     if (c.ok) return `${host} · quota received ${age(c.success, now)}`;
     const pending = c.ok == null && now - c.started < CHECK_DEADLINE;
-    if (!pending) retry = true;
-    const status = pending ? "Checking…" : (c.ok == null ? "Check interrupted" : "No quota returned") + " " + age(c.started, now);
-    return `${host} · ${status}${c.success ? " · last success " + age(c.success, now) : ""}`;
+    if (!pending && !c.signedOut) retry = true;
+    const status = pending ? "Checking…" : (c.signedOut ? "Signed out · checked" : c.ok == null ? "Check interrupted" : "No quota returned") + " " + age(c.started, now);
+    const line = `${host} · ${status}${c.success ? " · last success " + age(c.success, now) : ""}`;
+    if (!pending && !c.signedOut) failed.push(line);
+    return line;
   });
-  if (retry) lines.push(`Check that ${online.name === "Copilot" ? "Copilot CLI" : online.name} is installed and signed in. Press R in Agent Usage to retry.`);
+  // What the person installs and signs in to: for these two, `method` is the command that is run.
+  const program = { agy: online.name, mistral: online.name + " CLI" }[online.id] ?? online.method;
+  if (retry) lines.push(`Check that ${program} is installed and signed in. Press R in Agent Usage to retry.`);
   return lines.join("\n");
 }
 
@@ -73,7 +81,7 @@ function linkPage(view, t, source, targets, cache, prefs, name) {
     .child(h_flex().child(button(t, "back-subscriptions", "Back to subscriptions", back)));
   const { id, cacheTarget } = view.linking;
   if (!source || !targets.length || (isCli(id) && cacheTarget !== copilotTarget(cache))) {
-    return page.child(caption(t, "The available sources changed. Go back and check the accounts again."));
+    return page.child(caption(t, "The available sources changed. Go back and check the accounts again.", t.ansi1));
   }
   page.child(section(t, "Link " + name(id),
     "Choose a subscription only if you’ve confirmed it uses the same account. Each window uses the freshest available reading. The combined quota has no project estimates."));
@@ -84,7 +92,9 @@ function linkPage(view, t, source, targets, cache, prefs, name) {
     const detail = hidden ? "Hidden. Linking will turn Show on for the combined subscription."
       : "Show here controls both sources after linking.";
     const replaces = prefs.links[target];
-    const warning = replaces ? " Linking here removes this source’s unavailable link." : "";
+    // A self-link (Keep separate) is no unavailable link: it stays.
+    const stale = replaces && replaces !== target;
+    const warning = stale ? " Linking here removes this source’s unavailable link." : "";
     page.child(row(t, name(target), host + detail + warning,
       button(t, "confirm-" + target, hidden ? "Same account · link and show" : "Same account", cx => {
         // The confirmation may outlive a file scan or a change in permissions.
@@ -96,13 +106,13 @@ function linkPage(view, t, source, targets, cache, prefs, name) {
           if (!live.copilotOnline || !agentOn(shared, "copilot") || cacheTarget !== copilotTarget(current.copilot) ||
               !current.online?.some(q => cliId(q) === id)) return back(cx);
         } else {
-          const files = current.quotas ?? [];
+          const files = [...(current.quotas ?? []), ...live.codexSources];
           const q = files.find(item => quotaId(item) === id);
           if (!q || !linkTargets(q, files, live.links).includes(target) ||
-              files.some(item => live.links[quotaId(item)] === id)) return back(cx);
+              files.some(item => quotaId(item) !== id && live.links[quotaId(item)] === id)) return back(cx);
         }
         const links = { ...live.links, [id]: cacheTarget ?? target };
-        if (replaces) delete links[target];
+        if (stale) delete links[target];
         if (hidden) change(HIDDEN_QUOTAS, target, false);
         setShared(QUOTA_LINKS, links);
         back(cx);
@@ -116,28 +126,39 @@ export function subscriptionSettings(view, t, cx) {
   const prefs = quotaPrefs(shared);
   const name = id => subscriptionName(id, prefs.masked);
   const limits = settingsSources(shared);
-  const quotas = limits.quotas ?? [];
+  const quotas = [...(limits.quotas ?? []), ...prefs.codexSources];
   const now = Date.now();
   if (cx) scheduleCheckDeadline(view, cx, now);
   const cliRows = prefs.copilotOnline && agentOn(shared, "copilot") ? limits.online ?? [] : [];
   const value = id => agentOn(shared, id) ? limits[id] : null;
   const cache = value("copilot");
   const cacheTarget = copilotTarget(cache);
-  const readings = pollReadings(value("claude"), value("codex"), now, cache, value("agy"), quotas, { ...prefs, hidden: {} }, cliRows);
+  const readings = pollReadings(value("claude"), value("codex"), now, cache, value("agy"), limits.quotas ?? [], { ...prefs, showHidden: true }, cliRows, value("mistral"));
   const sources = new Map([...quotas.map(q => [quotaId(q), q]), ...cliRows.map(q => [cliId(q), q])]);
   const targets = id => isCli(id) ? (cacheTarget ? ["copilot"] : []) : linkTargets(sources.get(id), quotas, prefs.links);
+  // The groups both views draw: links, then the same account (subscriptions.js).
+  const native = pollNative(value("claude"), value("codex"), now);
+  const groups = sourceGroups(native, quotas, prefs);
   const destination = id => {
     const saved = prefs.links[id];
     if (isCli(id)) return cacheTarget && saved === cacheTarget ? "copilot" : null;
-    return saved && targets(id).includes(saved) ? saved : null;
+    const g = groups.get(id);
+    return g?.how === "link" ? g.id : null;
   };
+  const merged = id => groups.get(id)?.how === "auto" ? groups.get(id).id : null;
   const incoming = new Map();
   for (const id of sources.keys()) {
-    const target = destination(id);
+    const target = destination(id) ?? merged(id);
     if (!target) continue;
     if (!incoming.has(target)) incoming.set(target, []);
-    incoming.get(target).push(name(id));
+    incoming.get(target).push(name(id) + (merged(id) ? " (same account)" : ""));
   }
+  // A hidden source stays out of the automatic merge: say where it would go once shown.
+  const whenShown = id => {
+    if (prefs.hidden[id] !== true || !(sources.get(id)?.acct || sources.get(id)?.plan)) return null;
+    const g = sourceGroups(native, quotas, { ...prefs, hidden: { ...prefs.hidden, [id]: false } }).get(id);
+    return g?.how === "auto" ? g.id : null;
+  };
   const combined = id => {
     const names = incoming.get(id);
     if (!names) return "";
@@ -151,74 +172,119 @@ export function subscriptionSettings(view, t, cx) {
     return linkPage(view, t, sources.get(id), sources.has(id) && !incoming.has(id) ? targets(id) : [], cache, prefs, name);
   }
   const content = v_flex().w_full().gap(22);
-  const visibility = id => labeledSwitch(t, "visible-" + id, "Show", "Show " + name(id) + " on the dashboard and sidebar",
+  const simple = view.helpers?.simple !== false && simpleMode(shared);
+  const views = simple ? "limits dialog and sidebar" : "dashboard and sidebar";
+  const visibility = id => labeledSwitch(t, "visible-" + id, "Show", "Show " + name(id) + " on the " + views,
     prefs.hidden[id] !== true, () => change(HIDDEN_QUOTAS, id, !prefs.hidden[id]));
   const setupLink = (id, label) => button(t, "setup-" + id, label, cx => {
     view.setup = id;
     view.handle?.focus();
     cx.notify();
   });
-  const subs = section(t, "Dashboard and sidebar",
-    "Hidden limits still update. Check online lets the CLI contact its provider on this computer and connected machines. Both online checks are off by default.",
+  const subs = section(t, simple ? "Limits dialog and sidebar" : "Dashboard and sidebar", simple
+    ? "Hidden limits still update. Simple mode checks only this computer. Returning to the dashboard also allows online checks on connected machines."
+    : "Hidden limits still update. Online checks run here and on connected machines. They’re off by default.",
     controls([setupLink("claude", "Set up Claude"), setupLink("pi", "Set up Pi")]));
   for (const a of QUOTA_AGENTS) {
-    const reading = readings.find(r => r.id === a.id);
-    const resets = [reading?.week, reading?.fiveHour, ...(reading?.shorts ?? []), reading, ...Object.values(reading?.free ?? {})]
+    if (a.id === "mistral" && view.helpers?.mistral === false) {
+      subs.child(caption(t, "Update Agent Usage to check Mistral Vibe limits."));
+      continue;
+    }
+    const matches = readings.filter(r => a.id === "agy" ? r.id.startsWith("agy:") : r.id === a.id);
+    const resets = matches.flatMap(r => [r.week, r.fiveHour, ...(r.shorts ?? []), r, ...Object.values(r.free ?? {})])
       .map(r => r?.resets).filter(Boolean);
     const expired = resets.length && resets.every(time => time <= now);
     const online = ONLINE_QUOTAS.find(q => q.id === a.id);
-    const actions = [];
+    const actions = [], failed = [];
     const enabled = agentOn(shared, a.id);
     let detail = !enabled ? "To read this agent, turn it on in Collection." : a.limit;
     if (online) {
       const { key, name } = online;
       const allowed = shared(key) === true;
-      if (enabled && a.id === "agy" && !allowed) detail = "Limits require an online check. Transcript usage works offline.";
+      if (enabled && a.id === "claude") detail = "The statusline provides limits offline. Check online for Fable and a weekly limit if you have no statusline.";
+      if (enabled && a.id === "codex") detail = "Sessions offline or ChatGPT via Codex CLI.";
+      if (enabled && a.id === "agy" && allowed) detail = "Show controls all Agy model groups.";
+      if (enabled && (a.id === "agy" || a.id === "mistral") && !allowed) detail = "Limits require an online check. Usage works offline.";
       if (enabled && a.id === "copilot" && cache?.at) {
         detail = `${cacheTarget ? "Cache" : "Session reading"} · ${hostName(cache.cacheMachine, prefs.masked)}`;
       }
-      detail += "\n" + checkStatus(online, enabled, prefs.masked, now);
+      const status = checkStatus(online, enabled, prefs.masked, now, failed);
+      if (status) detail += "\n" + status;
+      if (a.id === "mistral" && prefs.mistralSignedOut) {
+        actions.push(button(t, "mistral-login", "Log in", () => {
+          run("overlay.close"); // This dialog would cover the sign-in.
+          logInToMistral(run, setShared, home());
+        }));
+      }
       actions.push(labeledSwitch(t, "online-" + a.id, "Check online", "Allow online " + name + " quota checks via " + online.method,
         allowed, () => setShared(key, shared(key) !== true)));
     }
     if (expired) detail += "\nWaiting for a new reading after reset.";
     if (incoming.has(a.id)) detail += "\n" + combined(a.id);
     actions.push(visibility(a.id));
-    subs.child(row(t, online?.name ?? a.name, detail, controls(actions), a.id));
+    subs.child(row(t, online?.name ?? a.name, detail, controls(actions), a.id, failed));
+    if (a.id === "claude") for (const { id } of prefs.claudeSources) {
+      if (id !== "claude") subs.child(row(t, name(id), "Separate weekly limit from Claude Code.", controls([visibility(id)]), id));
+    }
   }
   const accounts = section(t, "Additional sources",
-    "The sidebar and dashboard share these readings. To refresh, open Agent Usage and press R. Link only apps that use the same account.");
-  if (!sources.size) accounts.child(caption(t, "No additional readings yet. For Pi, send a message after setup. Some replies contain no limits."));
+    (simple ? "To refresh local limits, open Agent Usage and press R." : "To refresh, press R in Agent Usage.") +
+      " Sources that name their account merge with the same account by themselves. Link others only for the same account.");
+  if (!sources.size) accounts.child(C.message(t, "No additional readings yet. For Pi, send a message after setup. Some replies contain no limits."));
   for (const [id, q] of sources) {
     const saved = prefs.links[id];
+    const self = saved === id;
     const dest = destination(id);
+    const auto = merged(id);
+    const pending = whenShown(id);
     const actions = [];
-    if (saved) actions.push(button(t, "unlink-" + id, "Unlink", () => change(QUOTA_LINKS, id, null)));
-    if (!dest && !incoming.has(id) && targets(id).length) {
-      actions.push(button(t, "link-" + id, saved ? "Review link…" : "Link…", cx => {
+    if (saved && !self) actions.push(button(t, "unlink-" + id, "Unlink", () => change(QUOTA_LINKS, id, null)));
+    // A self-link is the owner's "keep separate": it only turns the automatic merge off.
+    if (auto) actions.push(button(t, "separate-" + id, "Keep separate", () => change(QUOTA_LINKS, id, id)));
+    if (self) actions.push(button(t, "merge-" + id, "Merge automatically", () => change(QUOTA_LINKS, id, null)));
+    if (!dest && !auto && !incoming.has(id) && targets(id).length) {
+      actions.push(button(t, "link-" + id, saved && !self ? "Review link…" : "Link…", cx => {
         view.linking = { id, cacheTarget: isCli(id) ? cacheTarget : null };
         view.handle?.focus();
         cx.notify();
       }));
     }
-    if (!dest) actions.push(visibility(id));
+    if (!dest && !auto) actions.push(visibility(id));
     const reset = Math.max(q.week?.resets ?? 0, q.fiveHour?.resets ?? 0, q.resets ?? 0,
       q.free?.chat?.resets ?? 0, q.free?.completions?.resets ?? 0);
     const state = q.unlimited ? "Unlimited" : reset <= now ? "Awaiting reading"
       : (now - q.at >= 21_600_000 ? "Stale · " : "Read ") + age(q.at, now);
     const association = dest ? `Linked to ${name(dest)} · ${prefs.hidden[dest] ? "hidden" : "shown"} there`
+      : auto ? `Merged automatically with ${name(auto)} (same account) · ${prefs.hidden[auto] ? "hidden" : "shown"} there`
       : incoming.has(id) ? combined(id)
+      : self ? "Kept separate"
+      : pending ? `Same account as ${name(pending)} · merges when shown`
+      : isCodexCli(id) && !q.key ? "Separate · CLI returned no account ID"
       : isCli(id) && !cacheTarget ? "Separate · no identifiable cache"
       : saved ? (isCli(id) ? "Cache changed. Confirm the account again." : "Linked source unavailable")
       : "Unlinked";
     accounts.child(row(t, name(id), `${association} · ${state}`, controls(actions), id));
   }
   for (const [id, target] of Object.entries(prefs.links)) {
-    if (sources.has(id) || !(id.startsWith("q:") || isCli(id))) continue;
-    const detail = isCli(id) ? "CLI unavailable · saved Copilot link" : `Unavailable · linked to ${name(target)}`;
+    if (sources.has(id) || !(id.startsWith("q:") || isCli(id) || isCodexCli(id))) continue;
+    const detail = target === id ? "Unavailable · kept separate"
+      : isCodexCli(id) ? "Previous Codex login or unavailable CLI · saved link to " + name(target)
+      : isCli(id) ? "CLI unavailable · saved Copilot link" : `Unavailable · linked to ${name(target)}`;
     accounts.child(row(t, name(id), detail, button(t, "unlink-" + id, "Unlink", () => change(QUOTA_LINKS, id, null)), id));
   }
-  return content.child(subs).child(accounts).child(localSetup(view, t));
+  return content.child(subs).child(ompCard(t)).child(accounts).child(localSetup(view, t));
+}
+
+// omp records the limits of its own Claude and ChatGPT logins. The collector writes them as
+// quota files on this computer, which merge with the subscription of the same account.
+function ompCard(t) {
+  const recorded = shared(OMP_QUOTAS) !== false, online = shared(OMP_QUOTA_NETWORK) === true;
+  return section(t, "omp", "Limits omp keeps for its Claude and ChatGPT logins, from this computer. Each joins the subscription of the same account.")
+    .child(row(t, "Recorded limits", "Reads the snapshots omp already keeps, up to an hour old. Contacts no service, only your omp login server if you have one.",
+      labeledSwitch(t, "omp-quotas", "Read", "Read omp's recorded limits", recorded, () => setShared(OMP_QUOTAS, !recorded))))
+    .child(row(t, "Online limits", "Asks omp for fresh limits. omp then contacts every service it has a login or API key for, not only Anthropic and OpenAI." +
+      (recorded ? "" : "\nTurn on recorded limits to use it."),
+      labeledSwitch(t, "omp-network", "Check online", "Allow omp to check limits online", online, () => setShared(OMP_QUOTA_NETWORK, !online))));
 }
 
 // Keep the real file names for copying. During screen sharing hide both the
@@ -302,7 +368,7 @@ function localSetup(view, t) {
       .child(caption(t, "Use 1–24 lowercase letters, digits or dashes. Start with a letter or digit. Invalid labels prevent saving."))
       .child(row(t, "4. Reload Pi and check for a reading", "Restart Pi if you set a label. Otherwise run /reload in Pi. Send a message. Open Agent Usage and press R. Look for Pi under Subscriptions → Additional sources.",
         copy("pi-reload", "Copy /reload", "/reload")))
-      .child(caption(t, "Pi can report Claude and Codex limits. Copy the file again after an extension update."));
+      .child(caption(t, "Pi saves limits only when replies include them. If OpenAI omits them, enable Check online for Codex with the same ChatGPT login in Codex CLI. Copy the file again after updates."));
   } else pi.child(caption(t, "Update Agent Usage to install the Pi helper."));
   return setup.child(pi);
 }

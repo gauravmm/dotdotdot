@@ -35,9 +35,13 @@ sync2() {
     [[ ! -e "$installed" ]] || rsync -rtu --checksum "$@" -- "$installed" "$repo"
 }
 
+# The sync never deletes, so files dropped by a mod update are listed here. Otherwise
+# the app's old copy would come back into the repository.
+rm -f "$app_dir"/mods/mark-agents-unread/{menu,pins}.js
+
 # Mods first, so the layout never names one that is missing.
 for mod in revive agent-flow agent-usage back-and-forward mark-agents-unread \
-    space-follow-cwd shell-side shell-pane; do
+    git-panel git-diff go-to space-follow-cwd shell-side shell-pane; do
     mkdir -p "app/mods/$mod" "$app_dir/mods/$mod"
     sync2 "app/mods/$mod/" "$app_dir/mods/$mod/" \
         --exclude='.*' --exclude='*.error' --exclude='gpui-kit.d.ts' --exclude='herdr.d.ts'

@@ -8,10 +8,15 @@ Desktop once, run the hook, then choose `main-with-mods` in the layout picker.
 
 `main-with-mods` is a clone of Herdr's shipped `main` layout (0.1.21) with:
 
-- `mark-agents-unread` in place of the sidebar's agents list (pin/unread agents;
-  `alt-shift-1..9` jumps to an agent).
+- `mark-agents-unread` in place of the sidebar's agents list (pin/unread agents, and
+  each agent's task list; `alt-shift-1..9` jumps to an agent, `alt-shift-p` to the
+  next one needing attention).
 - `agent-usage` (`usage-side` block, 62px) above the sidebar footer; `alt-shift-u`
   opens the dashboard.
+- `git-panel` in place of the right panel's `changes` block. Clicking a file opens
+  it in a `git-diff` pane.
+- `go-to` as a popup only; `alt-shift-g`. Upstream uses `alt-p`, which Claude Code
+  and zsh already use in the terminal.
 - `back-and-forward` beside the sidebar footer; `alt-shift-left/right`.
 - `space-follow-cwd` in the `work-bottom` spacer, which names a space after its
   shell's folder. `shell-side` and `shell-pane` are clones of Herdr 0.1.21's
@@ -49,9 +54,12 @@ built file as customized, so new default shortcuts must be added here by hand.
 ## Local patches
 
 Herdr's WSL mode runs `exec` in Linux, but `appHome()` stays a Windows path.
-`agent-flow/main.js`, `agent-usage/main.js` and `agent-usage/glance.js` add a
-`linuxPath()` helper that rewrites `C:\...` to `/mnt/c/...` for the `node`
-script argument. Reapply it after updating either mod.
+`agent-flow/main.js` adds a `linuxPath()` helper that rewrites `C:\...` to
+`/mnt/c/...` for the `node` script argument. Reapply it after updating the mod.
+The Power Tools mods are unmodified, without their `*.test.mjs` files.
+
+The sync never deletes files. When an update drops a file from a mod, remove it
+here and add it to the `rm` line in `sync-app.sh`.
 
 ## Upstream sources
 
@@ -62,8 +70,11 @@ script argument. Reapply it after updating either mod.
 - [space-follow-cwd](https://github.com/gauravmm/herdr-space-follow-cwd/tree/1045304),
   MIT. `shell-side` and `shell-pane` are modified copies of Herdr's own mods
   (Apache-2.0), patched with its `shell-ui.patch`.
-- [Herdr Power Tools](https://github.com/stefanoginella/herdr-powertools/tree/4f269ba60aa4f454ff166326d25ef80a21d7cbee)
-  `agent-usage`, `back-and-forward` and `mark-agents-unread`, Apache-2.0
+- [Herdr Power Tools](https://github.com/stefanoginella/herdr-powertools/tree/188f2a892af77e20259316494f45615aea68449e)
+  `agent-usage`, `mark-agents-unread`, `git-panel`, `git-diff` and `go-to`, and
+  `back-and-forward` from the older
+  [`4f269ba`](https://github.com/stefanoginella/herdr-powertools/tree/4f269ba60aa4f454ff166326d25ef80a21d7cbee),
+  Apache-2.0
   ([license](licenses/stefanoginella-powertools-APACHE-2.0.txt),
   [notice](licenses/stefanoginella-powertools-NOTICE.txt)); `back-and-forward`
   carries its own MIT license from PostHog.

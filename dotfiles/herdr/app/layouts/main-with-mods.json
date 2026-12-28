@@ -397,10 +397,7 @@
                           "id": "changes",
                           "type": "block",
                           "content": {
-                            "mod": "changes",
-                            "props": {
-                              "bare": true
-                            }
+                            "mod": "git-panel"
                           }
                         }
                       ],
