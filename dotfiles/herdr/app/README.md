@@ -71,10 +71,8 @@ here and add it to the `rm` line in `sync-app.sh`.
   MIT. `shell-side` and `shell-pane` are modified copies of Herdr's own mods
   (Apache-2.0), patched with its `shell-ui.patch`.
 - [Herdr Power Tools](https://github.com/stefanoginella/herdr-powertools/tree/188f2a892af77e20259316494f45615aea68449e)
-  `agent-usage`, `mark-agents-unread`, `git-panel`, `git-diff` and `go-to`, and
-  `back-and-forward` from the older
-  [`4f269ba`](https://github.com/stefanoginella/herdr-powertools/tree/4f269ba60aa4f454ff166326d25ef80a21d7cbee),
-  Apache-2.0
+  `agent-usage`, `back-and-forward`, `mark-agents-unread`, `git-panel`,
+  `git-diff` and `go-to`, Apache-2.0
   ([license](licenses/stefanoginella-powertools-APACHE-2.0.txt),
   [notice](licenses/stefanoginella-powertools-NOTICE.txt)); `back-and-forward`
   carries its own MIT license from PostHog.
