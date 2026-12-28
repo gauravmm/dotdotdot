@@ -1,0 +1,65 @@
+--- a/mods/shell-side/main.js
++++ b/mods/shell-side/main.js
+@@ -72,5 +72,5 @@
+     const machine = spaces().find(s => s.active)?.machine ?? null;
+     const label = machine ?? "This computer";
+-    const openMachines = () => openOverlay({ mod: "sheet-side", kind: "popup", width: 220, height: 320,
++    const openMachines = () => openOverlay({ mod: "shell-side", kind: "popup", width: 220, height: 320,
+       props: { menu: "machines" } });
+     const { app, mode } = updates();
+--- a/mods/shell-side/spaces.js
++++ b/mods/shell-side/spaces.js
+@@ -8,9 +8,14 @@
+ import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
+
++function shellPanes(ps) {
++  const rows = shared("space-follow-cwd.shells") ?? {};
++  return ps.map(p => rows[p.terminal] ? {...p, cwd: rows[p.terminal].cwd} : p);
++}
++
+ // Where a space is now: its first terminal's live folder, else where it was made.
+ // `ps`: panes(), read once by the caller (each read copies every pane).
+ export function place(s, ps) {
+   const tabs = new Set((s.tabs ?? []).map((c) => c.id));
+-  return ps.find((p) => tabs.has(p.tab) && p.cwd)?.cwd || s.folder;
++  return shellPanes(ps).find((p) => tabs.has(p.tab) && p.cwd)?.cwd || s.folder;
+ }
+
+@@ -20,5 +25,5 @@
+   for (const s of sp) for (const tab of s.tabs ?? []) spaceByTab.set(tab.id, s.id);
+   // Pane order decides the first live folder, even for a space with multiple tabs.
+-  for (const pane of ps) {
++  for (const pane of shellPanes(ps)) {
+     const id = spaceByTab.get(pane.tab);
+     if (id && pane.cwd && !cwdBySpace.has(id)) cwdBySpace.set(id, pane.cwd);
+@@ -351,5 +356,5 @@
+
+   menu(w) {
+-    openOverlay({ mod: "sheet-side", kind: "popup", width: 216, height: 260, props: { menu: "space", space: w.id } });
++    openOverlay({ mod: "shell-side", kind: "popup", width: 216, height: 260, props: { menu: "space", space: w.id } });
+   }
+
+--- a/mods/shell-pane/main.js
++++ b/mods/shell-pane/main.js
+@@ -1,5 +1,5 @@
+ import { View, div, svg, image } from "gpui-kit";
+ import { h_flex } from "gpui-base";
+-import { panes, props, run, theme, home } from "herdr";
++import { panes, props, run, theme, home, shared } from "herdr";
+
+ function icon(p, size, color) {
+@@ -56,4 +56,7 @@
+     const p = all.find(p => p.pane === pane);
+     if (!p) return div();
++    const shell = shared("space-follow-cwd.shells")?.[p.terminal];
++    const cwd = shell?.cwd ?? p.cwd;
++    const branch = cwd === p.cwd ? p.branch : shell.branch;
+     const base = theme();
+     const background = p.program_background;
+@@ -82,5 +85,5 @@
+         .child(svg("mods/pane/unzoom.svg").size(12))
+         .child(`Zoomed · ${all.filter(o => o.tab === p.tab).length} panes`)))
+-      .child(div().flex_1().truncate().text_color(t.dim).child(p.branch ? `${folder(p.cwd)} · ${p.branch}` : folder(p.cwd)))
++      .child(div().flex_1().truncate().text_color(t.dim).child(branch ? `${folder(cwd)} · ${branch}` : folder(cwd)))
+       .when(st === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
+       .when(st === "blocked", el => el.child(div().flex_none().px(6).h(18).flex().items_center().rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).child("Needs you")))

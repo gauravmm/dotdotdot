@@ -13,6 +13,9 @@ Desktop once, run the hook, then choose `main-with-mods` in the layout picker.
 - `agent-usage` (`usage-side` block, 62px) above the sidebar footer; `alt-shift-u`
   opens the dashboard.
 - `back-and-forward` beside the sidebar footer; `alt-shift-left/right`.
+- `space-follow-cwd` in the `work-bottom` spacer, which names a space after its
+  shell's folder. `shell-side` and `shell-pane` are clones of Herdr 0.1.21's
+  `sheet-side` and `sheet-pane` that read the folder it publishes.
 - `agent-flow` as a dialog only; `ctrl-shift-g`.
 - `revive` as a dialog only; `ctrl-shift-r`. The desktop app syncs
   the mod with this checkout. On every host, `herdr-app.dotsh` then copies
@@ -56,6 +59,9 @@ script argument. Reapply it after updating either mod.
   MIT ([license](licenses/dmazlum-revive-MIT.txt)).
 - [Agent Flow](https://github.com/MarcozVD/herdr-agent-flow/tree/1201a7c5aeec5eb5e8a2190355da694c7de8f0d3),
   MIT ([license](licenses/MarcozVD-agent-flow-MIT.txt)).
+- [space-follow-cwd](https://github.com/gauravmm/herdr-space-follow-cwd/tree/1045304),
+  MIT. `shell-side` and `shell-pane` are modified copies of Herdr's own mods
+  (Apache-2.0), patched with its `shell-ui.patch`.
 - [Herdr Power Tools](https://github.com/stefanoginella/herdr-powertools/tree/4f269ba60aa4f454ff166326d25ef80a21d7cbee)
   `agent-usage`, `back-and-forward` and `mark-agents-unread`, Apache-2.0
   ([license](licenses/stefanoginella-powertools-APACHE-2.0.txt),

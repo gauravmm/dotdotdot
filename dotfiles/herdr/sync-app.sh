@@ -36,7 +36,8 @@ sync2() {
 }
 
 # Mods first, so the layout never names one that is missing.
-for mod in revive agent-flow agent-usage back-and-forward mark-agents-unread; do
+for mod in revive agent-flow agent-usage back-and-forward mark-agents-unread \
+    space-follow-cwd shell-side shell-pane; do
     mkdir -p "app/mods/$mod" "$app_dir/mods/$mod"
     sync2 "app/mods/$mod/" "$app_dir/mods/$mod/" \
         --exclude='.*' --exclude='*.error' --exclude='gpui-kit.d.ts' --exclude='herdr.d.ts'
